@@ -23,6 +23,8 @@ public class GameManager : Singleton<GameManager>
 
     public bool hasVampirePerk = false;
 
+    public int vampireHealAmount;
+
     protected override void Awake()
     {
         // Esto ejecuta la logica del Singleton
@@ -49,10 +51,19 @@ public class GameManager : Singleton<GameManager>
         {
             savedDamageBonus = stats.basicStats.damageBonus;
             savedExtraProjectiles = stats.basicStats.extraProjectiles;
-        }
 
-        // Verificar si el jugador tiene el perk de vampiro
-        hasVampirePerk = (stats.GetComponent<VampireBehaviour>() != null);
+            // Verificar y guardar el perk de vampiro junto con su curación
+            if (stats.TryGetComponent(out VampireBehaviour vamp))
+            {
+                hasVampirePerk = true;
+                vampireHealAmount = vamp.GetHealAmount();
+            }
+            else
+            {
+                hasVampirePerk = false;
+                vampireHealAmount = 0;
+            }
+        }
 
         hasSavedData = true;
         Debug.Log("Progreso guardado correctamente.");
@@ -81,9 +92,15 @@ public class GameManager : Singleton<GameManager>
 
     public void ResetRun()
     {
-        // Llamar a esto en game over o main menu para reiniciar todo
-        savedCurrentHealth = -1;
-        savedCurrentMana = -1;
+        hasSavedData = false;
+        savedCurrentHealth = 0;
+        savedMaxHealth = 0;
+        savedCurrentMana = 0;
+        savedMaxMana = 0;
+        savedDamageBonus = 0;
+        savedExtraProjectiles = 0;
+        hasVampirePerk = false;
+        vampireHealAmount = 0;
     }
 
     public void PauseGame()

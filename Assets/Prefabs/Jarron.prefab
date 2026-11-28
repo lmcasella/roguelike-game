@@ -175,3 +175,4 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 31d5bd15699200f4eb73c7f014e7f579, type: 2}
   - {fileID: 11400000, guid: ac46a43a35152c24a9ef312d65429ea9, type: 2}
   dropChance: 15
+  destroySound: {fileID: 0}

@@ -8,31 +8,17 @@ public class PlayerMana : MonoBehaviour
 
     private int currentMana;
     private bool isInfinite = false;
+    private Coroutine infiniteManaCoroutine;
+
+    private void Awake()
+    {
+        currentMana = maxMana;
+    }
 
     // Start is called before the first frame update
     void Start()
     {
-        currentMana = maxMana;
-
         GameEvents.ReportPlayerManaChanged(currentMana, maxMana);
-    }
-
-    // Update is called once per frame
-    void Update()
-    {
-        // --- Regeneracion de Mana ---
-        // Regenerar si no está full de mana
-        if (currentMana < maxMana)
-        {
-            // Si se pasa del mana maximo lockear al valor del mana maximo
-            if (currentMana > maxMana)
-            {
-                currentMana = maxMana;
-            }
-
-            // Notificar nuevo valor de mana
-            GameEvents.ReportPlayerManaChanged(currentMana, maxMana);
-        }
     }
 
     // Checkear si el jugador tiene suficiente mana para tirar una habilidad
@@ -62,15 +48,24 @@ public class PlayerMana : MonoBehaviour
         return false;
     }
 
-    public IEnumerator ActivateInfiniteMana(float duration)
+    public void ApplyInfiniteMana(float duration)
+    {
+        if (infiniteManaCoroutine != null)
+        {
+            StopCoroutine(infiniteManaCoroutine);
+        }
+        infiniteManaCoroutine = StartCoroutine(ActivateInfiniteMana(duration));
+    }
+
+    private IEnumerator ActivateInfiniteMana(float duration)
     {
         isInfinite = true;
-        // TODO: Feedback visual (ej. cambiar color de la barra)
         Debug.Log("¡MANÁ INFINITO ACTIVADO!");
 
         yield return new WaitForSeconds(duration);
 
         isInfinite = false;
+        infiniteManaCoroutine = null;
         Debug.Log("Fin del Maná Infinito");
     }
 
@@ -98,6 +93,16 @@ public class PlayerMana : MonoBehaviour
 
     public int GetCurrentMana() => currentMana;
     public int GetMaxMana() => maxMana;
-    public void SetMaxMana(int value) { maxMana = value; }
-    public void SetMana(int value) { currentMana = value; }
+    public void SetMaxMana(int value)
+    {
+        maxMana = Mathf.Max(0, value);
+        currentMana = Mathf.Clamp(currentMana, 0, maxMana);
+        GameEvents.ReportPlayerManaChanged(currentMana, maxMana);
+    }
+
+    public void SetMana(int value)
+    {
+        currentMana = Mathf.Clamp(value, 0, maxMana);
+        GameEvents.ReportPlayerManaChanged(currentMana, maxMana);
+    }
 }

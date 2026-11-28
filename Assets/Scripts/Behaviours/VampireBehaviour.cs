@@ -4,6 +4,7 @@ public class VampireBehaviour : MonoBehaviour
 {
     private SystemHealth myHealth;
     private int healAmount;
+    public int GetHealAmount() => healAmount;
 
     void Awake()
     {

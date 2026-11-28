@@ -1,12 +1,13 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
 public class UI_BuffPanel : MonoBehaviour
 {
     [Header("Referencias")]
-    [SerializeField] private GameObject buffIconPrefab; // Los iconos de buff
-    [SerializeField] private Transform container; // El objeto padre con VerticalLayoutGroup
+    [SerializeField] private GameObject buffIconPrefab;
+    [SerializeField] private Transform container;
+
+    private readonly Dictionary<BuffEffect, UI_BuffIcon> activeIcons = new();
 
     private void OnEnable()
     {
@@ -20,17 +21,20 @@ public class UI_BuffPanel : MonoBehaviour
 
     private void AddBuffIcon(BuffEffect buff, float duration)
     {
-        // Si la duración es muy corta (ej. curación instantánea), no mostramos icono
-        if (duration < 0.1f) return;
+        if (duration < 0.1f || buff == null) return;
 
-        // Crear el icono dentro del contenedor
+        // Si ya existe un ícono activo para este buff, solo reiniciamos su tiempo
+        if (activeIcons.TryGetValue(buff, out UI_BuffIcon existingIcon) && existingIcon != null)
+        {
+            existingIcon.Refresh(duration);
+            return;
+        }
+
         GameObject newIconObj = Instantiate(buffIconPrefab, container);
-
-        // Configurarlo
-        UI_BuffIcon iconScript = newIconObj.GetComponent<UI_BuffIcon>();
-        if (iconScript != null)
+        if (newIconObj.TryGetComponent(out UI_BuffIcon iconScript))
         {
             iconScript.Initialize(buff, duration);
+            activeIcons[buff] = iconScript;
         }
     }
 }

@@ -1,5 +1,3 @@
-using System.Collections;
-using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -7,40 +5,55 @@ using UnityEngine.UI;
 public class UI_BuffIcon : MonoBehaviour
 {
     [SerializeField] private Image iconImage;
-    [SerializeField] private Image cooldownOverlay; // La imagen oscura "filled"
+    [SerializeField] private Image cooldownOverlay;
     [SerializeField] private TextMeshProUGUI title;
+
+    private float totalDuration;
+    private float timer;
+    private bool isRunning = false;
 
     public void Initialize(BuffEffect buff, float duration)
     {
-        // 1. Configurar imagen
-        if (buff.icon != null)
+        if (iconImage != null && buff.icon != null)
         {
             iconImage.sprite = buff.icon;
+        }
+
+        if (title != null)
+        {
             title.text = buff.buffName;
         }
 
-        // 2. Iniciar la animación de desaparición
-        StartCoroutine(DurationRoutine(duration));
+        Refresh(duration);
     }
 
-    private IEnumerator DurationRoutine(float duration)
+    public void Refresh(float duration)
     {
-        float timer = duration;
+        totalDuration = duration;
+        timer = duration;
+        isRunning = true;
 
-        while (timer > 0)
+        if (cooldownOverlay != null)
         {
-            timer -= Time.deltaTime;
+            cooldownOverlay.fillAmount = 1f;
+        }
+    }
 
-            // Actualizar el reloj (Fill Amount va de 1 a 0)
-            if (cooldownOverlay != null)
-            {
-                cooldownOverlay.fillAmount = timer / duration;
-            }
+    private void Update()
+    {
+        if (!isRunning) return;
 
-            yield return null;
+        timer -= Time.deltaTime;
+
+        if (cooldownOverlay != null && totalDuration > 0f)
+        {
+            cooldownOverlay.fillAmount = Mathf.Clamp01(timer / totalDuration);
         }
 
-        // 3. Al terminar el tiempo, destruir este objeto de la UI
-        Destroy(gameObject);
+        if (timer <= 0f)
+        {
+            isRunning = false;
+            Destroy(gameObject);
+        }
     }
 }

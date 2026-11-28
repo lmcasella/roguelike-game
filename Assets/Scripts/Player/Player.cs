@@ -13,6 +13,9 @@ public class Player : MonoBehaviour, IDamageable
     // Getter
     // '=>' reemplaza '{ get { return ...; } }'
     public int CurrentHealth => healthComponent.GetCurrentHealth();
+    public float TotalMoveSpeed => moveSpeed + (playerStats != null ? playerStats.extraMoveSpeed : 0f);
+    public Ability DashAbilityData => dashAbilityData;
+    public float DashTotalCooldown => dashCooldown + dashDuration;
 
     [Header("Movement")]
     [SerializeField] private float moveSpeed = 8f;
@@ -42,6 +45,12 @@ public class Player : MonoBehaviour, IDamageable
     [SerializeField] private Color damageColor = Color.red;
     [SerializeField] private float flashDuration = 0.1f;
 
+    [Header("Visual Feedback")]
+    [SerializeField] private TrailRenderer speedBoostTrail;
+
+    private PlayerStats playerStats;
+    private Coroutine speedBoostCoroutine;
+
     private SpriteRenderer spriteRenderer;
     private Camera mainCam;
     private bool isAttacking = false;
@@ -58,6 +67,8 @@ public class Player : MonoBehaviour, IDamageable
         healthComponent = GetComponent<SystemHealth>();
         rb = GetComponent<Rigidbody2D>();
 
+        playerStats = GetComponent<PlayerStats>();
+
         spriteRenderer = GetComponent<SpriteRenderer>();
         mainCam = Camera.main;
 
@@ -67,6 +78,8 @@ public class Player : MonoBehaviour, IDamageable
         {
             Debug.LogError("Player is missing a Health component");
         }
+
+        if (speedBoostTrail != null) speedBoostTrail.emitting = false;
     }
 
     private void Start()
@@ -99,7 +112,8 @@ public class Player : MonoBehaviour, IDamageable
             // 4. Re-aplicar Upgrades especiales
             if (GameManager.Instance.hasVampirePerk)
             {
-                gameObject.AddComponent<VampireBehaviour>();
+                var vamp = gameObject.AddComponent<VampireBehaviour>();
+                vamp.Initialize(GameManager.Instance.vampireHealAmount);
             }
 
             Debug.Log("Player Stats loaded from GameManager");
@@ -168,7 +182,8 @@ public class Player : MonoBehaviour, IDamageable
     {
         if (isDashing) return;
 
-        float finalSpeed = moveSpeed * currentSpeedMultiplier;
+        float bonusSpeed = playerStats != null ? playerStats.extraMoveSpeed : 0f;
+        float finalSpeed = (moveSpeed + bonusSpeed) * currentSpeedMultiplier;
 
         if (isAttacking)
         {
@@ -240,18 +255,25 @@ public class Player : MonoBehaviour, IDamageable
     }
 
     // --- Boosts ---
-    // FIXME: Conflicto en el cambio de color con el Animator
+    public void ApplySpeedBoost(float multiplier, float duration)
+    {
+        if (speedBoostCoroutine != null)
+        {
+            StopCoroutine(speedBoostCoroutine);
+        }
+        speedBoostCoroutine = StartCoroutine(ActivateSpeedBoost(multiplier, duration));
+    }
+
     public IEnumerator ActivateSpeedBoost(float multiplier, float duration)
     {
         currentSpeedMultiplier = multiplier;
-
-        // Efecto visual: Tinte amarillo
-        spriteRenderer.color = Color.yellow;
+        if (speedBoostTrail != null) speedBoostTrail.emitting = true;
 
         yield return new WaitForSeconds(duration);
 
         currentSpeedMultiplier = 1f;
-        spriteRenderer.color = originalColor; // Color normal
+        if (speedBoostTrail != null) speedBoostTrail.emitting = false;
+        speedBoostCoroutine = null;
     }
 
     // --- Implementacion del IDamageable ---

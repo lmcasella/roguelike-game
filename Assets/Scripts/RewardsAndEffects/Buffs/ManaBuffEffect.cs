@@ -12,7 +12,7 @@ public class ManaBuffEffect : BuffEffect
         var mana = target.GetComponent<PlayerMana>();
         if (mana != null)
         {
-            mana.StartCoroutine(mana.ActivateInfiniteMana(duration));
+            mana.ApplyInfiniteMana(duration);
             GameEvents.ReportBuffApplied(this, duration);
             Debug.Log($"Buff Maná Infinito aplicado por {duration}s");
         }

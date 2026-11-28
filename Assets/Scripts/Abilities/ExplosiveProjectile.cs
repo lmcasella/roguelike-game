@@ -10,49 +10,39 @@ public class ExplosiveProjectile : Projectile
     [SerializeField] private GameObject explosionVFX; // Sistema de particulas
     [SerializeField] private LayerMask damageLayer; // Capas que recibiran daño
 
-    // Variable para evitar explotar dos veces en el mismo frame
-    private bool hasExploded = false;
-
-    private void OnTriggerEnter2D(Collider2D collision)
+    protected override void OnTriggerEnter2D(Collider2D collision)
     {
-        if (hasExploded) return;
-
-        // Lógica de impacto: Chocar con enemigo o con obstáculo (paredes)
-        // Ignorar al Player y Triggers
-        if (collision.CompareTag("Player") || collision.isTrigger) return;
+        if (hasHit) return;
+        if (collision.isTrigger) return;
+        if (owner != null && collision.gameObject == owner) return;
+        if (owner == null && collision.CompareTag("Player")) return;
 
         Explode();
     }
 
     private void Explode()
     {
-        hasExploded = true;
+        hasHit = true;
 
-        // 1. Efecto Visual
         if (explosionVFX != null)
         {
             Instantiate(explosionVFX, transform.position, Quaternion.identity);
         }
 
-        // 2. Detectar todo en el área circular
         Collider2D[] hits = Physics2D.OverlapCircleAll(transform.position, explosionRadius, damageLayer);
 
         foreach (var hit in hits)
         {
-            // Buscamos enemigos (o cualquier cosa rompible)
-            //IDamageable target = hit.GetComponent<IDamageable>();
-
-            // Usamos SystemHealth para mantener la misma estructura que Projectile.cs
             SystemHealth targetHealth = hit.GetComponentInParent<SystemHealth>();
+            if (targetHealth == null) continue;
 
-            // Evitamos dañarnos a nosotros mismos si el player está cerca
-            if (targetHealth != null && !hit.CompareTag("Player"))
+            bool isOwner = (owner != null && targetHealth.gameObject == owner) || hit.CompareTag("Player");
+            if (!isOwner)
             {
-                targetHealth.DealDamage(damage); // 'damage' viene heredado de Projectile
+                targetHealth.DealDamage(damage);
             }
         }
 
-        // 3. Destruir la bala
         Destroy(gameObject);
     }
 

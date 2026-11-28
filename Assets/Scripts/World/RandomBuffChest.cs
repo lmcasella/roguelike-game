@@ -56,7 +56,6 @@ public class RandomBuffChest : MonoBehaviour, IInteractable
             AudioManager.Instance.PlaySoundEffect(openSound);
         }
 
-        // TODO: Mostrar icono de efecto temporal en pantalla (UI)
         Debug.Log($"¡Obtuviste: {selectedBuff.buffName}!");
 
         // Desactivamos interacción

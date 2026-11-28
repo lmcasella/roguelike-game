@@ -13,7 +13,7 @@ public class SpeedBuffEffect : BuffEffect
         var player = target.GetComponent<Player>();
         if (player != null)
         {
-            player.StartCoroutine(player.ActivateSpeedBoost(speedMultiplier, duration));
+            player.ApplySpeedBoost(speedMultiplier, duration);
             GameEvents.ReportBuffApplied(this, duration);
             Debug.Log($"Buff Velocidad aplicado: x{speedMultiplier} por {duration}s");
         }

@@ -8,6 +8,7 @@ public class DestructibleProp : MonoBehaviour, IDamageable
     [SerializeField] private GameObject lootPrefab; // Loot drop
     [SerializeField] private List<BuffEffect> possibleDrops;
     [SerializeField] private float dropChance = 40f;
+    [SerializeField] private AudioClip destroySound;
 
     private SystemHealth healthComponent;
     private bool isDestroyed = false;
@@ -48,7 +49,7 @@ public class DestructibleProp : MonoBehaviour, IDamageable
 
 
         // 3. Sonido
-        // TODO: AudioManager.Instance.PlaySoundEffect(...);
+        AudioManager.Instance.PlaySoundEffect(destroySound);
 
         Destroy(gameObject);
     }

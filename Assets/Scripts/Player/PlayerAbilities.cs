@@ -14,6 +14,10 @@ public class PlayerAbilities : MonoBehaviour
 
     [Header("Aiming Visuals")]
     [SerializeField] private GameObject fearConeVisual;
+
+    [Header("Multi-Projectile Settings")]
+    [SerializeField] private float projectileSpreadAngle = 15f;
+
     //private bool isAimingFear = false;
     private bool isAiming = false; // Reemplaza a isAimingFear
     private AbilitySlot currentlyAimingSlot; // Guarda el slot que vamos a disparar al hacer clic
@@ -101,8 +105,6 @@ public class PlayerAbilities : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-        if (GameManager.Instance.currentState != GameManager.GameState.Playing) return;
-
         // Si el juego no está en estado de juego activo, ignoramos cualquier input
         if (GameManager.Instance.currentState != GameManager.GameState.Playing) return;
 
@@ -138,11 +140,6 @@ public class PlayerAbilities : MonoBehaviour
             TryUseOrAimAbility(AbilitySlot.Ability2);
         }
 
-        // Ability 3 (Shift)
-        if (Input.GetKeyDown(KeyCode.LeftShift))
-        {
-            TryUseOrAimAbility(AbilitySlot.Dash);
-        }
     }
 
     // Método intermedio para decidir si se apunta o se dispara directo
@@ -313,14 +310,7 @@ public class PlayerAbilities : MonoBehaviour
             // 3. Lanzar habilidad
             if (ability.projectilePrefab != null)
             {
-                GameObject projObj = Instantiate(ability.projectilePrefab, firePoint.position, projectileRotation);
-
-                // Le pasamos el daño final al proyectil
-                Projectile projScript = projObj.GetComponent<Projectile>();
-                if (projScript != null)
-                {
-                    projScript.Initialize(rolledDamage);
-                }
+                SpawnProjectiles(ability, angle, finalProjectiles, rolledDamage);
 
                 if (ability.useSound != null)
                 {
@@ -336,5 +326,35 @@ public class PlayerAbilities : MonoBehaviour
 
 
         Debug.Log($"Used ability: {ability.abilityName} (Dmg: {rolledDamage}, Cost: {finalManaCost})");
+    }
+
+    private void SpawnProjectiles(Ability ability, float baseAngle, int count, int damage)
+    {
+        // Las habilidades de cono (como Fear) siempre se lanzan una sola vez
+        if (count <= 1 || ability.aimType == AimType.Cone)
+        {
+            InstantiateProjectile(ability.projectilePrefab, baseAngle, damage);
+            return;
+        }
+
+        float totalSpread = projectileSpreadAngle * (count - 1);
+        float startAngle = baseAngle - (totalSpread / 2f);
+
+        for (int i = 0; i < count; i++)
+        {
+            float currentAngle = startAngle + (projectileSpreadAngle * i);
+            InstantiateProjectile(ability.projectilePrefab, currentAngle, damage);
+        }
+    }
+
+    private void InstantiateProjectile(GameObject prefab, float angle, int damage)
+    {
+        Quaternion rotation = Quaternion.Euler(0, 0, angle);
+        GameObject projObj = Instantiate(prefab, firePoint.position, rotation);
+
+        if (projObj.TryGetComponent(out Projectile projScript))
+        {
+            projScript.Initialize(damage, gameObject);
+        }
     }
 }

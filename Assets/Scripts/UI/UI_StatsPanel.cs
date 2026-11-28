@@ -1,80 +1,154 @@
+using System.Text;
 using UnityEngine;
 using TMPro;
 
 public class UI_StatsPanel : MonoBehaviour
 {
-    [Header("Referencias")]
-    [Tooltip("Asignar los 4 textos correspondientes a Básico, Habilidad 1, 2 y 3")]
+    [Header("Columna Izquierda - Stats Generales")]
+    [SerializeField] private TextMeshProUGUI generalStatsText;
+
+    [Header("Columna Derecha - Habilidades")]
+    [Tooltip("Asignar los 4 textos en orden: Básico, Habilidad 1, Habilidad 2 y Dash")]
     [SerializeField] private TextMeshProUGUI[] abilityTexts = new TextMeshProUGUI[4];
 
     [Header("Colores")]
-    [SerializeField] private string hexDamageColor = "#00FF00"; // Verde
-    [SerializeField] private string hexCDColor = "#00FFFF";     // Cyan / Azul claro
+    [SerializeField] private string hexHighlightColor = "#FFD166"; // Amarillo suave
+    [SerializeField] private string hexDamageColor = "#00FF00";    // Verde
+    [SerializeField] private string hexCDColor = "#00FFFF";        // Cyan
+    [SerializeField] private string hexManaColor = "#60A5FA";      // Azul
+
+    // Orden fijo de slots (readonly para no recrear el array en cada llamada)
+    private static readonly AbilitySlot[] SlotsToDisplay =
+    {
+        AbilitySlot.Basic,
+        AbilitySlot.Ability1,
+        AbilitySlot.Ability2,
+        AbilitySlot.Dash
+    };
 
     private void OnEnable()
     {
-        // Cuando el panel se activa, empieza a escuchar
         GameEvents.OnPlayerStatsChanged += UpdateUI;
     }
 
     private void OnDisable()
     {
-        // Cuando el panel se apaga o se destruye, deja de escuchar por seguridad
         GameEvents.OnPlayerStatsChanged -= UpdateUI;
     }
 
-    // Método que deberás llamar desde un evento global (ej: GameEvents.OnStatsChanged)
     public void UpdateUI(PlayerAbilities playerAbilities, PlayerStats playerStats)
     {
-        // Creamos un array con el orden exacto de los slots que queremos mostrar
-        AbilitySlot[] slotsToDisplay = new AbilitySlot[]
+        if (playerAbilities == null || playerStats == null) return;
+
+        UpdateGeneralStats(playerStats.gameObject, playerStats);
+        UpdateAbilities(playerAbilities, playerStats);
+    }
+
+    private void UpdateGeneralStats(GameObject playerObj, PlayerStats playerStats)
+    {
+        if (generalStatsText == null) return;
+
+        StringBuilder sb = new StringBuilder();
+
+        if (playerObj.TryGetComponent(out SystemHealth health))
         {
-            AbilitySlot.Basic,
-            AbilitySlot.Ability1,
-            AbilitySlot.Ability2,
-            AbilitySlot.Dash
-        };
+            sb.AppendLine($"Vida: <color={hexDamageColor}>{health.GetCurrentHealth()} / {health.GetMaxHealth()}</color>");
+        }
 
-        for (int i = 0; i < abilityTexts.Length; i++)
+        if (playerObj.TryGetComponent(out PlayerMana mana))
         {
-            // Nos aseguramos de no salirnos de los límites
-            if (i >= slotsToDisplay.Length) break;
+            sb.AppendLine($"Maná: <color={hexManaColor}>{mana.GetCurrentMana()} / {mana.GetMaxMana()}</color>");
+        }
 
-            AbilitySlot currentSlot = slotsToDisplay[i];
+        if (playerObj.TryGetComponent(out Player player))
+        {
+            sb.AppendLine($"Velocidad: <color={hexHighlightColor}>{player.TotalMoveSpeed:0.#}</color>");
+        }
 
-            // 1. Obtenemos la habilidad usando el nuevo método
+        if (playerObj.TryGetComponent(out VampireBehaviour vamp))
+        {
+            sb.AppendLine($"Pasiva: <color=#FF6B6B>Vampirismo (+{vamp.GetHealAmount()} HP/kill)</color>");
+        }
+        else
+        {
+            sb.AppendLine("Pasiva: <color=#888888>Ninguna</color>");
+        }
+
+        generalStatsText.text = sb.ToString();
+    }
+
+    private void UpdateAbilities(PlayerAbilities playerAbilities, PlayerStats playerStats)
+    {
+        if (abilityTexts == null) return;
+
+        for (int i = 0; i < abilityTexts.Length && i < SlotsToDisplay.Length; i++)
+        {
+            // Protección contra referencias sin asignar en el Inspector
+            if (abilityTexts[i] == null) continue;
+
+            AbilitySlot currentSlot = SlotsToDisplay[i];
+
+            if (currentSlot == AbilitySlot.Dash)
+            {
+                if (playerAbilities.TryGetComponent(out Player player) && player.DashAbilityData != null)
+                {
+                    abilityTexts[i].text = $"<b>{player.DashAbilityData.abilityName}</b>\n" +
+                                           $"CD: <color={hexCDColor}>{player.DashTotalCooldown:0.##}s</color>";
+                }
+                else
+                {
+                    abilityTexts[i].text = "<b>Dash</b>\n<color=#888888>Vacío</color>";
+                }
+                continue;
+            }
+
             Ability ability = playerAbilities.GetEquippedAbility(currentSlot);
 
-            if (ability != null)
+            if (ability == null)
             {
-                // 2. Obtenemos el contenedor de stats para ese slot
-                AbilityStatsContainer slotStats = playerStats.GetContainerForSlot(currentSlot);
-
-                // 3. Calculamos los valores finales (igual que en TryUseAbility)
-                int finalMin = ability.minDamage;
-                int finalMax = ability.maxDamage;
-
-                float finalCD = ability.cooldown;
-
-                if (slotStats != null)
-                {
-                    finalMin += slotStats.damageBonus;
-                    finalMax += slotStats.damageBonus;
-
-                    finalCD -= slotStats.cooldownReduction;
-                    if (finalCD < 0) finalCD = 0; // Evitar tiempos negativos
-                }
-
-                // 4. Formateamos el texto
-                abilityTexts[i].text = $"{ability.abilityName}\n" +
-                                       $"Daño: <color={hexDamageColor}>{finalMin} - {finalMax}</color>\n" +
-                                       $"CD: <color={hexCDColor}>{finalCD}s</color>";
+                abilityTexts[i].text = $"<b>{currentSlot}</b>\n<color=#888888>Vacío</color>";
+                continue;
             }
-            else
+
+            AbilityStatsContainer slotStats = playerStats.GetContainerForSlot(currentSlot);
+
+            int finalMin = ability.minDamage;
+            int finalMax = ability.maxDamage;
+            int finalManaCost = ability.manaCost;
+            int finalProjectiles = 1;
+            float finalCD = ability.cooldown;
+
+            if (slotStats != null)
             {
-                // Si el slot está vacío, limpiamos el texto o mostramos "Vacío"
-                abilityTexts[i].text = $"Slot {currentSlot}\n<color=#888888>Vacío</color>";
+                finalMin += slotStats.damageBonus;
+                finalMax += slotStats.damageBonus;
+                finalManaCost = Mathf.Max(0, finalManaCost + slotStats.manaCostReduction);
+                finalProjectiles += slotStats.extraProjectiles;
+                finalCD = Mathf.Max(0f, finalCD - slotStats.cooldownReduction);
             }
+
+            StringBuilder sb = new StringBuilder();
+            sb.AppendLine($"<b>{ability.abilityName}</b>");
+
+            // Solo mostramos daño si la habilidad hace daño (evita "Daño: 0 - 0" en Dash o Fear)
+            if (finalMax > 0)
+            {
+                sb.Append($"Daño: <color={hexDamageColor}>{finalMin}-{finalMax}</color>  ");
+            }
+
+            sb.Append($"CD: <color={hexCDColor}>{finalCD:0.##}s</color>");
+
+            if (finalManaCost > 0)
+            {
+                sb.Append($"  Maná: <color={hexManaColor}>{finalManaCost}</color>");
+            }
+
+            if (finalProjectiles > 1 && ability.aimType != AimType.Cone)
+            {
+                sb.Append($"  Proy.: <color={hexHighlightColor}>x{finalProjectiles}</color>");
+            }
+
+            abilityTexts[i].text = sb.ToString();
         }
     }
 }

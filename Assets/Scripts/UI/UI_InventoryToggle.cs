@@ -40,6 +40,10 @@ public class UI_InventoryToggle : MonoBehaviour
     {
         bool isActive = statsPanel.activeSelf;
 
+        // Si está cerrado pero el juego ya está pausado (ej. PausePanel o RewardPanel), no abrir
+        if (!isActive && GameManager.Instance.currentState != GameManager.GameState.Playing)
+            return;
+
         // Invertimos el estado (si estaba apagado, lo prende, y viceversa)
         statsPanel.SetActive(!isActive);
 

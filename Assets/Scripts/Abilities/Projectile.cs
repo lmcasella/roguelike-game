@@ -20,9 +20,8 @@ public class Projectile : MonoBehaviour
     private Rigidbody2D rb;
 
     // Prevenir que al impactar un objeto que está cerca del Player le haga daño igual antes de destruirse
-    private bool hasHit = false;
-
-    private GameObject owner;
+    protected bool hasHit = false;
+    protected GameObject owner;
 
     public void SetProjSpeed(int value) { speed = value; }
 
@@ -71,24 +70,20 @@ public class Projectile : MonoBehaviour
         }
     }
 
-    protected virtual void OnCollisionEnter2D(Collision2D collision)
+    protected virtual void OnTriggerEnter2D(Collider2D collision)
     {
         if (hasHit) return;
-
+        if (collision.isTrigger) return;
         if (owner != null && collision.gameObject == owner) return;
 
         hasHit = true;
 
-        // 1. Buscar si lo que chocó tiene un sistema de vida
-        SystemHealth health = collision.gameObject.GetComponent<SystemHealth>();
-
+        SystemHealth health = collision.GetComponentInParent<SystemHealth>();
         if (health != null)
         {
-            // 2. Si tiene, hacerle daño
             health.DealDamage(damage);
         }
 
-        // 3. Destruir proyectil al impactar
         Destroy(gameObject);
     }
 
